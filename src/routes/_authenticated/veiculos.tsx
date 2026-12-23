@@ -41,6 +41,14 @@ export const Route = createFileRoute("/_authenticated/veiculos")({
   component: VeiculosPage,
 });
 
+const BODY_TYPE_OPTIONS = [
+  { value: "hatch", label: "Hatch" },
+  { value: "sedan", label: "Sedan" },
+  { value: "suv", label: "SUV" },
+  { value: "pickup", label: "Pick-up (Saveiro, Montana…)" },
+  { value: "caminhonete", label: "Caminhonete (Hilux, S10…)" },
+] as const;
+
 const schema = z.object({
   client_id: z.string().uuid("Selecione um cliente"),
   plate: z.string().trim().max(10).optional().or(z.literal("")),
@@ -48,6 +56,7 @@ const schema = z.object({
   model: z.string().trim().max(60).optional().or(z.literal("")),
   year: z.coerce.number().int().min(1900).max(2100).optional().or(z.literal("" as any)),
   color: z.string().trim().max(40).optional().or(z.literal("")),
+  body_type: z.enum(["hatch", "sedan", "suv", "pickup", "caminhonete"]).optional().or(z.literal("")),
   notes: z.string().trim().max(1000).optional().or(z.literal("")),
 });
 
@@ -146,6 +155,7 @@ function VeiculosPage() {
         model: parsed.model || null,
         year: parsed.year ? Number(parsed.year) : null,
         color: parsed.color || null,
+        body_type: parsed.body_type || null,
         notes: parsed.notes || null,
       };
       if (editing) {
@@ -316,9 +326,27 @@ function VeiculosPage() {
                   <Input id="v-model" name="model" defaultValue={editing?.model ?? ""} />
                 </div>
               </div>
-              <div className="space-y-2">
-                <Label htmlFor="v-color">Cor</Label>
-                <Input id="v-color" name="color" defaultValue={editing?.color ?? ""} />
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-2">
+                  <Label htmlFor="v-color">Cor</Label>
+                  <Input id="v-color" name="color" defaultValue={editing?.color ?? ""} />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="v-body">Tipo</Label>
+                  <select
+                    id="v-body"
+                    name="body_type"
+                    defaultValue={editing?.body_type ?? ""}
+                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <option value="">—</option>
+                    {BODY_TYPE_OPTIONS.map((o) => (
+                      <option key={o.value} value={o.value}>
+                        {o.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
               </div>
               <div className="space-y-2">
                 <Label htmlFor="v-notes">Observações</Label>

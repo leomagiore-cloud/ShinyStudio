@@ -3517,14 +3517,14 @@ ZodAny.create;
 ZodUnknown.create;
 ZodNever.create;
 ZodVoid.create;
-ZodArray.create;
+var arrayType = ZodArray.create;
 var objectType = ZodObject.create;
 ZodObject.strictCreate;
 ZodUnion.create;
 ZodDiscriminatedUnion.create;
 ZodIntersection.create;
 ZodTuple.create;
-ZodRecord.create;
+var recordType = ZodRecord.create;
 ZodMap.create;
 ZodSet.create;
 ZodFunction.create;
@@ -3536,7 +3536,7 @@ ZodPromise.create;
 ZodEffects.create;
 ZodOptional.create;
 ZodNullable.create;
-ZodEffects.createWithPreprocess;
+var preprocessType = ZodEffects.createWithPreprocess;
 ZodPipeline.create;
 var coerce = {
 	string: ((arg) => ZodString.create({
@@ -3561,4 +3561,4 @@ var coerce = {
 	}))
 };
 //#endregion
-export { objectType as a, literalType as i, coerce as n, stringType as o, enumType as r, booleanType as t };
+export { literalType as a, recordType as c, enumType as i, stringType as l, booleanType as n, objectType as o, coerce as r, preprocessType as s, arrayType as t };

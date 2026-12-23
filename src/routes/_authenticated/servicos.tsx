@@ -53,6 +53,25 @@ const CATEGORIES = [
   "Outros",
 ] as const;
 
+/** Tipos de carroceria usados no acréscimo de preço */
+export const BODY_TYPES = [
+  { key: "hatch", label: "Hatch" },
+  { key: "sedan", label: "Sedan" },
+  { key: "suv", label: "SUV" },
+  { key: "pickup", label: "Pick-up (Saveiro, Montana…)" },
+  { key: "caminhonete", label: "Caminhonete (Hilux, S10…)" },
+] as const;
+
+export type BodyTypeKey = (typeof BODY_TYPES)[number]["key"];
+
+const emptyAdjustments = (): Record<BodyTypeKey, number> => ({
+  hatch: 0,
+  sedan: 0,
+  suv: 0,
+  pickup: 0,
+  caminhonete: 0,
+});
+
 const schema = z.object({
   name: z.string().trim().min(2).max(120),
   description: z.string().trim().max(500).optional().or(z.literal("")),
@@ -61,6 +80,7 @@ const schema = z.object({
   is_active: z.boolean(),
   category: z.string().min(1),
   sort_order: z.coerce.number().int().min(0).max(9999),
+  price_adjustments: z.record(z.string(), z.coerce.number().min(0)).optional(),
 });
 
 type Service = {
@@ -72,6 +92,7 @@ type Service = {
   is_active: boolean;
   category?: string | null;
   sort_order?: number | null;
+  price_adjustments?: Record<string, number> | null;
 };
 
 function ServicosPage() {
@@ -80,6 +101,7 @@ function ServicosPage() {
   const [editing, setEditing] = useState<Service | null>(null);
   const [isActive, setIsActive] = useState(true);
   const [category, setCategory] = useState<string>("Outros");
+  const [adjustments, setAdjustments] = useState<Record<BodyTypeKey, number>>(emptyAdjustments());
   const [generatingPdf, setGeneratingPdf] = useState(false);
 
   const { data: services } = useQuery({
@@ -105,6 +127,7 @@ function ServicosPage() {
         is_active: parsed.is_active,
         category: parsed.category || "Outros",
         sort_order: parsed.sort_order ?? 0,
+        price_adjustments: parsed.price_adjustments ?? emptyAdjustments(),
       };
       if (editing) {
         const { error } = await supabase
@@ -145,6 +168,7 @@ function ServicosPage() {
     setEditing(null);
     setIsActive(true);
     setCategory("Outros");
+    setAdjustments(emptyAdjustments());
     setOpen(true);
   };
 
@@ -152,6 +176,12 @@ function ServicosPage() {
     setEditing(s);
     setIsActive(s.is_active);
     setCategory(s.category || "Outros");
+    const adj = emptyAdjustments();
+    const src = (s.price_adjustments ?? {}) as Record<string, number>;
+    for (const t of BODY_TYPES) {
+      adj[t.key] = Number(src[t.key] ?? 0) || 0;
+    }
+    setAdjustments(adj);
     setOpen(true);
   };
 
@@ -171,6 +201,7 @@ function ServicosPage() {
       is_active: isActive,
       category,
       sort_order: Number(fd.sort_order) || 0,
+      price_adjustments: adjustments,
     });
   };
 
@@ -310,6 +341,36 @@ function ServicosPage() {
                     </p>
                   </div>
                 </div>
+                <div className="space-y-2 rounded-lg border border-border p-3">
+                  <div>
+                    <Label>Acréscimo por tipo de carro (R$)</Label>
+                    <p className="text-[11px] text-muted-foreground">
+                      Valor a mais sobre o preço base, conforme o tipo do veículo do cliente
+                    </p>
+                  </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    {BODY_TYPES.map((t) => (
+                      <div key={t.key} className="space-y-1">
+                        <Label htmlFor={`adj-${t.key}`} className="text-xs text-muted-foreground">
+                          {t.label}
+                        </Label>
+                        <Input
+                          id={`adj-${t.key}`}
+                          type="number"
+                          step="0.01"
+                          min="0"
+                          value={adjustments[t.key]}
+                          onChange={(e) =>
+                            setAdjustments((prev) => ({
+                              ...prev,
+                              [t.key]: Math.max(0, Number(e.target.value) || 0),
+                            }))
+                          }
+                        />
+                      </div>
+                    ))}
+                  </div>
+                </div>
                 <div className="flex items-center justify-between rounded-lg border border-border p-3">
                   <div>
                     <Label htmlFor="s-active" className="cursor-pointer">
@@ -379,9 +440,23 @@ function ServicosPage() {
               <p className="text-sm text-muted-foreground line-clamp-2">{s.description}</p>
             )}
             <div className="flex items-end justify-between mt-auto pt-2 border-t border-border">
-              <p className="text-xl font-display font-bold">
-                {formatBRL(Number(s.price))}
-              </p>
+              <div>
+                <p className="text-xl font-display font-bold">
+                  {formatBRL(Number(s.price))}
+                </p>
+                {(() => {
+                  const adj = (s.price_adjustments ?? {}) as Record<string, number>;
+                  const parts = BODY_TYPES.filter((t) => Number(adj[t.key] ?? 0) > 0).map(
+                    (t) => `${t.label} +${formatBRL(Number(adj[t.key]))}`,
+                  );
+                  if (parts.length === 0) return null;
+                  return (
+                    <p className="text-[10px] text-muted-foreground mt-0.5 leading-tight">
+                      {parts.join(" · ")}
+                    </p>
+                  );
+                })()}
+              </div>
               <div className="flex gap-1">
                 <Button
                   variant="ghost"

@@ -1,6 +1,6 @@
-import { r as __toESM } from "../_runtime.mjs";
+import { o as __toESM } from "../_runtime.mjs";
 import { u as require_react } from "./@floating-ui/react-dom+[...].mjs";
-import { A as Primitive, N as useComposedRefs, P as require_jsx_runtime, b as useControllableState, k as createContextScope } from "./@radix-ui/react-alert-dialog+[...].mjs";
+import { E as Primitive, M as createContextScope, N as useComposedRefs, P as require_jsx_runtime, k as useControllableState } from "./@radix-ui/react-alert-dialog+[...].mjs";
 import { t as composeEventHandlers } from "./radix-ui__primitive.mjs";
 import { o as useSize } from "./@radix-ui/react-popper+[...].mjs";
 import { h as usePrevious } from "./@radix-ui/react-select+[...].mjs";
@@ -44,8 +44,21 @@ function SwitchProvider(props) {
 }
 var TRIGGER_NAME = "SwitchTrigger";
 var SwitchTrigger = import_react.forwardRef(({ __scopeSwitch, onClick, ...switchProps }, forwardedRef) => {
-	const { value, disabled, checked, required, setControl, setChecked, hasConsumerStoppedPropagationRef, isFormControl, bubbleInput } = useSwitchContext(TRIGGER_NAME, __scopeSwitch);
+	const { control, form, value, disabled, checked, required, setControl, setChecked, hasConsumerStoppedPropagationRef, isFormControl, bubbleInput } = useSwitchContext(TRIGGER_NAME, __scopeSwitch);
 	const composedRefs = useComposedRefs(forwardedRef, setControl);
+	const initialCheckedStateRef = import_react.useRef(checked);
+	import_react.useEffect(() => {
+		const associatedForm = form ? control?.ownerDocument.getElementById(form) : control?.form;
+		if (associatedForm instanceof HTMLFormElement) {
+			const reset = () => setChecked(initialCheckedStateRef.current);
+			associatedForm.addEventListener("reset", reset);
+			return () => associatedForm.removeEventListener("reset", reset);
+		}
+	}, [
+		control,
+		form,
+		setChecked
+	]);
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Primitive.button, {
 		type: "button",
 		role: "switch",

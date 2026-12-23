@@ -1,9 +1,9 @@
-import { r as __toESM } from "../_runtime.mjs";
+import { o as __toESM } from "../_runtime.mjs";
 import { u as require_react } from "./@floating-ui/react-dom+[...].mjs";
-import { A as Primitive, C as useId, P as require_jsx_runtime, b as useControllableState, k as createContextScope, x as Presence } from "./@radix-ui/react-alert-dialog+[...].mjs";
+import { A as useId, E as Primitive, M as createContextScope, P as require_jsx_runtime, k as useControllableState, x as Presence } from "./@radix-ui/react-alert-dialog+[...].mjs";
 import { t as composeEventHandlers } from "./radix-ui__primitive.mjs";
 import { t as useDirection } from "./radix-ui__react-direction.mjs";
-import { n as Root, r as createRovingFocusGroupScope, t as Item } from "./radix-ui__react-roving-focus.mjs";
+import { n as Root, r as createRovingFocusGroupScope, t as Item } from "./@radix-ui/react-roving-focus+[...].mjs";
 //#region node_modules/@radix-ui/react-tabs/dist/index.mjs
 var import_react = /* @__PURE__ */ __toESM(require_react(), 1);
 var import_jsx_runtime = require_jsx_runtime();
@@ -86,6 +86,7 @@ var TabsTrigger = import_react.forwardRef((props, forwardedRef) => {
 				else event.preventDefault();
 			}),
 			onKeyDown: composeEventHandlers(props.onKeyDown, (event) => {
+				if (disabled || event.target !== event.currentTarget) return;
 				if ([" ", "Enter"].includes(event.key)) context.onValueChange(value);
 			}),
 			onFocus: composeEventHandlers(props.onFocus, () => {

@@ -1,8 +1,8 @@
-import { r as __toESM } from "../../_runtime.mjs";
+import { o as __toESM } from "../../_runtime.mjs";
 import { l as require_react_dom, u as require_react } from "../@floating-ui/react-dom+[...].mjs";
-import { A as Primitive, C as useId, D as useLayoutEffect2, E as DismissableLayer, M as createSlot, N as useComposedRefs, O as useCallbackRef, P as require_jsx_runtime, S as Portal, T as useFocusGuards, b as useControllableState, k as createContextScope, v as ReactRemoveScroll, w as FocusScope, x as Presence, y as hideOthers } from "./react-alert-dialog+[...].mjs";
-import { t as clamp } from "../radix-ui__number.mjs";
+import { A as useId, C as FocusScope, E as Primitive, M as createContextScope, N as useComposedRefs, O as createSlot, P as require_jsx_runtime, S as Portal, T as useCallbackRef, b as useFocusGuards, j as useLayoutEffect2, k as useControllableState, v as hideOthers, w as DismissableLayer, x as Presence, y as ReactRemoveScroll } from "./react-alert-dialog+[...].mjs";
 import { t as composeEventHandlers } from "../radix-ui__primitive.mjs";
+import { t as clamp } from "../radix-ui__number.mjs";
 import { t as createCollection } from "../radix-ui__react-collection.mjs";
 import { t as useDirection } from "../radix-ui__react-direction.mjs";
 import { a as createPopperScope, i as Root2, n as Arrow, r as Content, t as Anchor } from "./react-popper+[...].mjs";
@@ -85,6 +85,19 @@ function SelectProvider(props) {
 		caller: SELECT_NAME
 	});
 	const triggerPointerDownPosRef = import_react.useRef(null);
+	const initialValueRef = import_react.useRef(value);
+	import_react.useEffect(() => {
+		const associatedForm = form ? trigger?.ownerDocument.getElementById(form) : trigger?.form;
+		if (associatedForm instanceof HTMLFormElement) {
+			const reset = () => setValue(initialValueRef.current);
+			associatedForm.addEventListener("reset", reset);
+			return () => associatedForm.removeEventListener("reset", reset);
+		}
+	}, [
+		form,
+		trigger,
+		setValue
+	]);
 	const isFormControl = trigger ? !!form || !!trigger.closest("form") : true;
 	const [nativeOptionsSet, setNativeOptionsSet] = import_react.useState(/* @__PURE__ */ new Set());
 	const contentId = useId();
@@ -782,6 +795,7 @@ var SelectItem = import_react.forwardRef((props, forwardedRef) => {
 					if (event.currentTarget === document.activeElement) contentContext.onItemLeave?.();
 				}),
 				onKeyDown: composeEventHandlers(itemProps.onKeyDown, (event) => {
+					if (disabled || event.target !== event.currentTarget) return;
 					if (contentContext.searchRef?.current !== "" && event.key === " ") return;
 					if (SELECTION_KEYS.includes(event.key)) handleSelect();
 					if (event.key === " ") event.preventDefault();

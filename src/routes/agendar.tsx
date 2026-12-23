@@ -52,6 +52,15 @@ const SECTION_ORDER = [
   "Outros",
 ];
 
+const BODY_TYPES = [
+  { key: "hatch" as const, label: "Hatch" },
+  { key: "sedan" as const, label: "Sedan" },
+  { key: "suv" as const, label: "SUV" },
+  { key: "pickup" as const, label: "Pick-up" },
+  { key: "caminhonete" as const, label: "Caminhonete" },
+];
+type BodyTypeKey = (typeof BODY_TYPES)[number]["key"];
+
 type Service = {
   id: string;
   name: string;
@@ -60,6 +69,7 @@ type Service = {
   price: number;
   category?: string | null;
   sort_order?: number | null;
+  price_adjustments?: Record<string, number> | null;
 };
 
 const STUDIO_SLUG = "recrossred";
@@ -87,7 +97,14 @@ function BookingPage() {
   const [selectedDay, setSelectedDay] = useState<Date | null>(null);
   const [selectedTime, setSelectedTime] = useState<string>("");
   const [detailService, setDetailService] = useState<Service | null>(null);
-  const [form, setForm] = useState({ name: "", phone: "", car_model: "", plate: "", notes: "" });
+  const [form, setForm] = useState({
+    name: "",
+    phone: "",
+    car_model: "",
+    plate: "",
+    notes: "",
+    body_type: "" as BodyTypeKey | "",
+  });
   const [success, setSuccess] = useState<null | { starts_at: string }>(null);
 
   const { data: studio, error: studioError, isLoading: studioLoading } = useQuery({
@@ -126,8 +143,33 @@ function BookingPage() {
   );
   const hasService = selectedServices.length > 0;
   const durationMin = selectedServices.reduce((sum, s) => sum + s.duration_minutes, 0) || 60;
-  const totalPrice = selectedServices.reduce((sum, s) => sum + Number(s.price), 0);
+
+  const priceForService = (s: Service, bodyType: BodyTypeKey | "") => {
+    const base = Number(s.price) || 0;
+    if (!bodyType) return base;
+    const adj = Number(s.price_adjustments?.[bodyType] ?? 0) || 0;
+    return base + adj;
+  };
+  const totalPrice = selectedServices.reduce(
+    (sum, s) => sum + priceForService(s, form.body_type),
+    0,
+  );
   const totalDuration = selectedServices.reduce((sum, s) => sum + s.duration_minutes, 0);
+
+  const totalExtra = form.body_type
+    ? selectedServices.reduce(
+        (sum, s) => sum + (Number(s.price_adjustments?.[form.body_type] ?? 0) || 0),
+        0,
+      )
+    : 0;
+
+  const hasAnyAdjustment = useMemo(() => {
+    return selectedServices.some((s) => {
+      const adj = s.price_adjustments;
+      if (!adj) return false;
+      return Object.values(adj).some((val) => Number(val) > 0);
+    });
+  }, [selectedServices]);
 
   const servicesBySection = useMemo(() => {
     const map = new Map<string, Service[]>();
@@ -197,6 +239,7 @@ function BookingPage() {
 
   useEffect(() => {
     setSelectedTime("");
+    setForm((prev) => ({ ...prev, body_type: "" }));
   }, [selectedDay, selectedServiceIds]);
 
   const submit = useMutation({
@@ -212,6 +255,7 @@ function BookingPage() {
           phone: form.phone,
           car_model: form.car_model,
           plate: form.plate,
+          body_type: form.body_type || null,
           service_ids: selectedServiceIds,
           starts_at: start.toISOString(),
           notes: form.notes,
@@ -231,7 +275,10 @@ function BookingPage() {
     (step === 1 && !!selectedDay) ||
     (step === 2 && !!selectedTime);
 
-  const formValid = form.name.trim().length >= 2 && form.phone.trim().length >= 8;
+  const formValid =
+    form.name.trim().length >= 2 &&
+    form.phone.trim().length >= 8 &&
+    (!hasAnyAdjustment || !!form.body_type);
 
   if (!introReady) {
     return <div className="min-h-screen bg-black" />;
@@ -312,7 +359,7 @@ function BookingPage() {
               setSelectedServiceIds([]);
               setSelectedDay(null);
               setSelectedTime("");
-              setForm({ name: "", phone: "", car_model: "", plate: "", notes: "" });
+              setForm({ name: "", phone: "", car_model: "", plate: "", notes: "", body_type: "" });
             }}
             className="w-full"
           >
@@ -375,7 +422,6 @@ function BookingPage() {
           </a>
         </div>
 
-        {/* WhatsApp em destaque para público leigo */}
         <div className="max-w-lg mx-auto px-4 pb-3">
           <a
             href={`https://wa.me/5515997650859?text=${encodeURIComponent(
@@ -390,7 +436,6 @@ function BookingPage() {
           </a>
         </div>
 
-        {/* Progresso */}
         <div className="max-w-lg mx-auto px-4 pb-3 flex gap-1.5">
           {STEP_TITLES.map((_, i) => (
             <div
@@ -424,7 +469,6 @@ function BookingPage() {
           </div>
         )}
 
-        {/* 1. Serviço por seções */}
         {step === 0 && (
           <div className="space-y-6">
             <p className="text-xs text-muted-foreground -mt-1">
@@ -554,7 +598,6 @@ function BookingPage() {
           </DialogContent>
         </Dialog>
 
-        {/* 2. Dia */}
         {step === 1 && (
           <div className="grid grid-cols-4 gap-2">
             {days.map((d) => {
@@ -589,7 +632,6 @@ function BookingPage() {
           </div>
         )}
 
-        {/* 3. Horário */}
         {step === 2 && (
           <div className="grid grid-cols-3 gap-2">
             {slotsForDay.map((s) => (
@@ -617,7 +659,6 @@ function BookingPage() {
           </div>
         )}
 
-        {/* 4. Dados */}
         {step === 3 && hasService && selectedDay && selectedTime && (
           <div className="space-y-4">
             <div className="bg-card border border-border rounded-xl p-4 flex items-center gap-3">
@@ -680,6 +721,71 @@ function BookingPage() {
                   />
                 </div>
               </div>
+
+              {hasAnyAdjustment && (
+                <div className="space-y-2">
+                  <Label>Tipo do carro *</Label>
+                  <p className="text-[11px] text-muted-foreground -mt-1">
+                    Pick-up: Saveiro, Montana, Strada · Caminhonete: Hilux, S10, Ranger
+                  </p>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                    {BODY_TYPES.map((t) => {
+                      const active = form.body_type === t.key;
+                      const extra = selectedServices.reduce(
+                        (sum, s) => sum + (Number(s.price_adjustments?.[t.key] ?? 0) || 0),
+                        0,
+                      );
+                      return (
+                        <button
+                          key={t.key}
+                          type="button"
+                          onClick={() => setForm({ ...form, body_type: t.key })}
+                          className={`p-3 rounded-lg border text-left transition-all active:scale-[0.98] ${
+                            active
+                              ? "border-primary bg-primary/10"
+                              : "border-border bg-card hover:border-primary/40"
+                          }`}
+                        >
+                          <p className={`text-sm font-semibold ${active ? "text-primary" : ""}`}>
+                            {t.label}
+                          </p>
+                          {extra > 0 ? (
+                            <p className="text-[11px] text-muted-foreground mt-0.5">
+                              + {formatBRL(extra)} no serviço
+                            </p>
+                          ) : (
+                            <p className="text-[11px] text-muted-foreground mt-0.5">Sem acréscimo</p>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              <div className="rounded-lg border border-border bg-secondary/40 px-3 py-2 text-sm">
+                <p className="font-medium">Total estimado: {formatBRL(totalPrice)}</p>
+                {hasAnyAdjustment && form.body_type && (
+                  <>
+                    {totalExtra > 0 ? (
+                      <p className="text-xs text-muted-foreground mt-0.5">
+                        Inclui acréscimo de {formatBRL(totalExtra)} pelo tipo{" "}
+                        {BODY_TYPES.find((t) => t.key === form.body_type)?.label}.
+                      </p>
+                    ) : (
+                      <p className="text-xs text-muted-foreground mt-0.5">
+                        Sem acréscimo para este tipo de carro.
+                      </p>
+                    )}
+                  </>
+                )}
+                {!hasAnyAdjustment && (
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    Nenhum acréscimo por tipo de carro para os serviços selecionados.
+                  </p>
+                )}
+              </div>
+
               <div className="space-y-2">
                 <Label htmlFor="notes">Observações</Label>
                 <Textarea

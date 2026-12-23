@@ -44,7 +44,7 @@ export const getPublicServices = createServerFn({ method: "POST" })
     const studio = await resolveStudioId(supabaseAdmin, data.slug);
     const { data: rows, error } = await supabaseAdmin
       .from("service_catalog")
-      .select("id, name, description, duration_minutes, price")
+      .select("id, name, description, duration_minutes, price, price_adjustments")
       .order("sort_order", { ascending: true })
       .order("name", { ascending: true })
       .eq("is_active", true)
@@ -94,12 +94,15 @@ export const getBookedSlots = createServerFn({ method: "POST" })
       .map((r) => ({ starts_at: r.starts_at as string, ends_at: r.ends_at as string }));
   });
 
+const BODY_TYPE_ENUM = z.enum(["hatch", "sedan", "suv", "pickup", "caminhonete"]);
+
 const bookingSchema = z.object({
   slug: z.string(),
   name: z.string().trim().min(2).max(120),
   phone: z.string().trim().min(8).max(30),
   car_model: z.string().trim().max(80).optional().or(z.literal("")),
   plate: z.string().trim().max(12).optional().or(z.literal("")),
+  body_type: BODY_TYPE_ENUM.optional().nullable(), // Agora é opcional
   service_ids: z.array(z.string().uuid()).min(1, "Selecione ao menos um serviço"),
   starts_at: z.string().min(10),
   notes: z.string().trim().max(500).optional().or(z.literal("")),
@@ -114,7 +117,7 @@ export const createPublicBooking = createServerFn({ method: "POST" })
 
     const { data: svcRows, error: svcErr } = await supabaseAdmin
       .from("service_catalog")
-      .select("id, name, price, duration_minutes, is_active")
+      .select("id, name, price, duration_minutes, is_active, price_adjustments")
       .in("id", data.service_ids)
       .eq("studio_id", studioId);
     if (svcErr) throw new Error(svcErr.message);
@@ -190,6 +193,7 @@ export const createPublicBooking = createServerFn({ method: "POST" })
       clientId = newClient.id;
     }
 
+    const bodyType = data.body_type || undefined; // Pode ser undefined se não houver acréscimo
     const plate = data.plate ? data.plate.toUpperCase().replace(/\s|-/g, "") : "";
     let vehicleId: string | null = null;
     if (plate || data.car_model) {
@@ -206,10 +210,25 @@ export const createPublicBooking = createServerFn({ method: "POST" })
       }
       if (exVeh) {
         vehicleId = exVeh.id;
+        // Atualiza o modelo se informado e o tipo de carroceria SE o cliente informou
+        const updatePayload: any = { model: data.car_model || undefined };
+        if (bodyType) {
+          updatePayload.body_type = bodyType;
+        }
+        await supabaseAdmin
+          .from("vehicles")
+          .update(updatePayload)
+          .eq("id", vehicleId);
       } else {
         const { data: newV, error: vErr } = await supabaseAdmin
           .from("vehicles")
-          .insert({ client_id: clientId, plate: plate || null, model: data.car_model || null, studio_id: studioId })
+          .insert({
+            client_id: clientId,
+            plate: plate || null,
+            model: data.car_model || null,
+            body_type: bodyType || null, // Pode ser null
+            studio_id: studioId,
+          })
           .select("id")
           .single();
         if (vErr) throw new Error(vErr.message);
@@ -217,7 +236,16 @@ export const createPublicBooking = createServerFn({ method: "POST" })
       }
     }
 
-    const note = `${BOOKING_MARKER}${data.notes ? ` — ${data.notes}` : ""}`;
+    const bodyLabels: Record<string, string> = {
+      hatch: "Hatch",
+      sedan: "Sedan",
+      suv: "SUV",
+      pickup: "Pick-up",
+      caminhonete: "Caminhonete",
+    };
+    const bodyLabel = bodyType ? (bodyLabels[bodyType] ?? bodyType) : "Não informado";
+
+    const note = `${BOOKING_MARKER} · Tipo: ${bodyLabel}${data.notes ? ` — ${data.notes}` : ""}`;
     const { data: createdAppt, error: aErr } = await supabaseAdmin.from("appointments").insert({
       client_id: clientId,
       vehicle_id: vehicleId,
@@ -231,15 +259,21 @@ export const createPublicBooking = createServerFn({ method: "POST" })
     }).select("id").single();
     if (aErr) throw new Error(aErr.message);
 
+    // Preço final = preço base + acréscimo do tipo de carro (se houver)
     const { error: itemsErr } = await supabaseAdmin.from("appointment_services").insert(
-      svcRows.map((s) => ({
-        appointment_id: createdAppt.id,
-        service_id: s.id,
-        service_name: s.name,
-        price: s.price,
-        duration_minutes: s.duration_minutes,
-        studio_id: studioId,
-      }))
+      svcRows.map((s: any) => {
+        const adj = bodyType && s.price_adjustments && typeof s.price_adjustments === "object"
+          ? Number(s.price_adjustments[bodyType] ?? 0) || 0
+          : 0;
+        return {
+          appointment_id: createdAppt.id,
+          service_id: s.id,
+          service_name: s.name,
+          price: Number(s.price) + adj,
+          duration_minutes: s.duration_minutes,
+          studio_id: studioId,
+        };
+      })
     );
     if (itemsErr) throw new Error(itemsErr.message);
 
@@ -247,7 +281,7 @@ export const createPublicBooking = createServerFn({ method: "POST" })
       studio_id: studioId,
       type: "agendamento_online",
       title: "Novo agendamento online",
-      body: `${data.name} — ${title} — ${starts.toLocaleDateString("pt-BR", { timeZone: STUDIO_TZ })} às ${starts.toLocaleTimeString("pt-BR", { timeZone: STUDIO_TZ, hour: "2-digit", minute: "2-digit" })}`,
+      body: `${data.name} — ${title} (${bodyLabel}) — ${starts.toLocaleDateString("pt-BR", { timeZone: STUDIO_TZ })} às ${starts.toLocaleTimeString("pt-BR", { timeZone: STUDIO_TZ, hour: "2-digit", minute: "2-digit" })}`,
       appointment_id: createdAppt.id,
     });
 
