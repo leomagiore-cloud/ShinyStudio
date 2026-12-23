@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { formatPickupNote } from "@/lib/pickup";
 
 const BOOKING_MARKER = "[Agendamento online]";
 export { BOOKING_MARKER };
@@ -106,6 +107,18 @@ const bookingSchema = z.object({
   service_ids: z.array(z.string().uuid()).min(1, "Selecione ao menos um serviço"),
   starts_at: z.string().min(10),
   notes: z.string().trim().max(500).optional().or(z.literal("")),
+  // Leva e traz: buscar e entregar o carro no endereço do cliente
+  pickup_delivery: z.boolean().optional().default(false),
+  pickup_address: z.string().trim().max(300).optional().or(z.literal("")),
+  pickup_notes: z.string().trim().max(200).optional().or(z.literal("")),
+}).superRefine((d, ctx) => {
+  if (d.pickup_delivery && (!d.pickup_address || d.pickup_address.trim().length < 5)) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["pickup_address"],
+      message: "Informe o endereço para o leva e traz",
+    });
+  }
 });
 
 export const createPublicBooking = createServerFn({ method: "POST" })
@@ -245,8 +258,15 @@ export const createPublicBooking = createServerFn({ method: "POST" })
     };
     const bodyLabel = bodyType ? (bodyLabels[bodyType] ?? bodyType) : "Não informado";
 
-    const note = `${BOOKING_MARKER} · Tipo: ${bodyLabel}${data.notes ? ` — ${data.notes}` : ""}`;
-    const { data: createdAppt, error: aErr } = await supabaseAdmin.from("appointments").insert({
+    const pickupDelivery = !!data.pickup_delivery;
+    const pickupAddress = pickupDelivery ? data.pickup_address?.trim() || null : null;
+    const pickupNotes = pickupDelivery ? data.pickup_notes?.trim() || null : null;
+    // O leva e traz também vai nas observações: o dono enxerga mesmo se a
+    // migration das colunas pickup_* ainda não tiver rodado no Supabase.
+    const note = `${BOOKING_MARKER} · Tipo: ${bodyLabel}${data.notes ? ` — ${data.notes}` : ""}${
+      pickupDelivery && pickupAddress ? ` · ${formatPickupNote(pickupAddress, pickupNotes)}` : ""
+    }`;
+    const apptPayload: Record<string, unknown> = {
       client_id: clientId,
       vehicle_id: vehicleId,
       service_id: svcRows[0].id, // compat: primeiro serviço selecionado
@@ -256,8 +276,26 @@ export const createPublicBooking = createServerFn({ method: "POST" })
       status: "pendente",
       notes: note,
       studio_id: studioId,
-    }).select("id").single();
-    if (aErr) throw new Error(aErr.message);
+      pickup_delivery: pickupDelivery,
+      pickup_address: pickupAddress,
+      pickup_notes: pickupNotes,
+    };
+    let { data: createdAppt, error: aErr } = await supabaseAdmin
+      .from("appointments")
+      .insert(apptPayload as never)
+      .select("id")
+      .single();
+    if (aErr && /pickup_/i.test(aErr.message)) {
+      // Colunas ainda não existem (migration pendente): grava sem elas,
+      // o endereço continua salvo nas observações.
+      const { pickup_delivery, pickup_address, pickup_notes, ...fallbackPayload } = apptPayload;
+      ({ data: createdAppt, error: aErr } = await supabaseAdmin
+        .from("appointments")
+        .insert(fallbackPayload as never)
+        .select("id")
+        .single());
+    }
+    if (aErr || !createdAppt) throw new Error(aErr?.message ?? "Erro ao criar agendamento");
 
     // Preço final = preço base + acréscimo do tipo de carro (se houver)
     const { error: itemsErr } = await supabaseAdmin.from("appointment_services").insert(
@@ -281,7 +319,9 @@ export const createPublicBooking = createServerFn({ method: "POST" })
       studio_id: studioId,
       type: "agendamento_online",
       title: "Novo agendamento online",
-      body: `${data.name} — ${title} (${bodyLabel}) — ${starts.toLocaleDateString("pt-BR", { timeZone: STUDIO_TZ })} às ${starts.toLocaleTimeString("pt-BR", { timeZone: STUDIO_TZ, hour: "2-digit", minute: "2-digit" })}`,
+      body: `${data.name} — ${title} (${bodyLabel}) — ${starts.toLocaleDateString("pt-BR", { timeZone: STUDIO_TZ })} às ${starts.toLocaleTimeString("pt-BR", { timeZone: STUDIO_TZ, hour: "2-digit", minute: "2-digit" })}${
+        pickupDelivery && pickupAddress ? ` · ${formatPickupNote(pickupAddress, pickupNotes)}` : ""
+      }`,
       appointment_id: createdAppt.id,
     });
 

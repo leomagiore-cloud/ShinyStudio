@@ -18,6 +18,7 @@ import { Button } from "@/components/ui/button";
 import { formatBRL } from "@/lib/format";
 import { startOfDay, startOfMonth, endOfMonth, format } from "date-fns";
 import { useAuth } from "@/lib/auth-context";
+import { PickupDeliveryBadge } from "@/components/PickupDeliveryBadge";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   ssr: false,
@@ -96,7 +97,7 @@ function DashboardPage() {
       const end = new Date(startOfDay(new Date()).getTime() + 86_400_000).toISOString();
       const { data } = await supabase
         .from("appointments")
-        .select("id, title, starts_at, status, clients(name), vehicles(model, plate)")
+        .select("id, title, starts_at, status, notes, clients(name), vehicles(model, plate)")
         .gte("starts_at", start)
         .lt("starts_at", end)
         .not("status", "eq", "cancelado")
@@ -326,6 +327,7 @@ function DashboardPage() {
                     <p className="text-xs text-muted-foreground truncate">
                       {a.vehicles?.model ?? a.title}
                     </p>
+                    <PickupDeliveryBadge row={a} className="mt-1" />
                   </div>
                   <StatusPill status={a.status} />
                 </div>

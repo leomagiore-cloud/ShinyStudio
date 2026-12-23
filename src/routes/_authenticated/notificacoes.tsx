@@ -7,6 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { formatDateTime } from "@/lib/format";
 import { confirmOnlineBooking, cancelOnlineBooking } from "@/lib/confirm-booking";
+import { PickupDeliveryBadge } from "@/components/PickupDeliveryBadge";
 
 export const Route = createFileRoute("/_authenticated/notificacoes")({
   ssr: false,
@@ -29,7 +30,7 @@ function NotificacoesPage() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("notifications")
-        .select("*, appointments(id, status, starts_at, ends_at, title, client_id, vehicle_id)")
+        .select("*, appointments(id, status, starts_at, ends_at, title, client_id, vehicle_id, notes)")
         .order("created_at", { ascending: false })
         .limit(200);
       if (error) throw error;
@@ -125,6 +126,7 @@ function NotificacoesPage() {
                   )}
                 </div>
                 {n.body && <p className="text-xs text-muted-foreground mt-0.5">{n.body}</p>}
+                {n.appointments && <PickupDeliveryBadge row={n.appointments} className="mt-1.5" />}
                 <p className="text-[11px] text-muted-foreground/70 mt-1">{formatDateTime(n.created_at)}</p>
                 {isOnlineBooking && status === "pendente" && n.appointments && (
                   <div className="flex items-center gap-2 mt-2">

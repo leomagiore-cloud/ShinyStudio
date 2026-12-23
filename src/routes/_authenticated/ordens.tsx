@@ -30,6 +30,7 @@ import { useAuth } from "@/lib/auth-context";
 import { AdminPinDialog } from "@/components/AdminPinDialog";
 import { adminDeleteServiceOrder } from "@/lib/admin-rpc";
 import { ServiceMultiSelect } from "@/components/ServiceMultiSelect";
+import { PickupDeliveryBadge } from "@/components/PickupDeliveryBadge";
 
 export const Route = createFileRoute("/_authenticated/ordens")({
   ssr: false,
@@ -585,6 +586,7 @@ function OrdensPage() {
               </div>
               <StatusPill status={o.status} />
             </div>
+            <PickupDeliveryBadge row={o} />
             <div className="flex items-center justify-between text-sm">
               <span className="text-muted-foreground truncate">{o.service_name}</span>
               <span className="font-display font-semibold shrink-0">
@@ -718,7 +720,10 @@ function OrdensPage() {
                       : "—"}
                   </div>
                 </td>
-                <td className="p-4">{o.service_name}</td>
+                <td className="p-4">
+                  {o.service_name}
+                  <PickupDeliveryBadge row={o} className="mt-1" />
+                </td>
                 <td className="p-4">
                   <StatusPill status={o.status} />
                 </td>

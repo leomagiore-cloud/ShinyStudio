@@ -22,6 +22,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { formatBRL, formatDuration } from "@/lib/format";
 import { createPublicBooking, getBookedSlots, getPublicServices, getStudioInfo } from "@/lib/booking.functions";
+import { PickupDeliveryField } from "@/components/PickupDeliveryField";
 import { useIsMobile } from "@/hooks/use-mobile";
 
 export const Route = createFileRoute("/agendar")({
@@ -104,8 +105,11 @@ function BookingPage() {
     plate: "",
     notes: "",
     body_type: "" as BodyTypeKey | "",
+    pickup_delivery: false,
+    pickup_address: "",
+    pickup_notes: "",
   });
-  const [success, setSuccess] = useState<null | { starts_at: string }>(null);
+  const [success, setSuccess] = useState<null | { starts_at: string; pickup_delivery: boolean; pickup_address: string }>(null);
 
   const { data: studio, error: studioError, isLoading: studioLoading } = useQuery({
     queryKey: ["studio-info", slug],
@@ -259,11 +263,14 @@ function BookingPage() {
           service_ids: selectedServiceIds,
           starts_at: start.toISOString(),
           notes: form.notes,
+          pickup_delivery: form.pickup_delivery,
+          pickup_address: form.pickup_delivery ? form.pickup_address : "",
+          pickup_notes: form.pickup_delivery ? form.pickup_notes : "",
         },
       });
-      return start.toISOString();
+      return { starts_at: start.toISOString(), pickup_delivery: form.pickup_delivery, pickup_address: form.pickup_address.trim() };
     },
-    onSuccess: (starts_at) => setSuccess({ starts_at }),
+    onSuccess: (result) => setSuccess(result),
     onError: (e: any) => toast.error(e.message ?? "Erro ao agendar"),
   });
 
@@ -278,7 +285,8 @@ function BookingPage() {
   const formValid =
     form.name.trim().length >= 2 &&
     form.phone.trim().length >= 8 &&
-    (!hasAnyAdjustment || !!form.body_type);
+    (!hasAnyAdjustment || !!form.body_type) &&
+    (!form.pickup_delivery || form.pickup_address.trim().length >= 5);
 
   if (!introReady) {
     return <div className="min-h-screen bg-black" />;
@@ -348,6 +356,12 @@ function BookingPage() {
             </span>
             .
           </p>
+          {success.pickup_delivery && (
+            <p className="text-sm text-foreground bg-primary/5 border border-primary/30 rounded-lg px-3 py-2">
+              🚗 <span className="font-semibold">Leva e traz solicitado</span>
+              {success.pickup_address ? <> — buscaremos o carro em {success.pickup_address}.</> : "."}
+            </p>
+          )}
           <p className="text-xs text-muted-foreground">
             Seu agendamento está com status pendente — assim que a equipe confirmar, você recebe um aviso pelo
             WhatsApp. Precisa reagendar ou tirar uma dúvida? É só chamar no WhatsApp aqui embaixo.
@@ -359,7 +373,7 @@ function BookingPage() {
               setSelectedServiceIds([]);
               setSelectedDay(null);
               setSelectedTime("");
-              setForm({ name: "", phone: "", car_model: "", plate: "", notes: "", body_type: "" });
+              setForm({ name: "", phone: "", car_model: "", plate: "", notes: "", body_type: "", pickup_delivery: false, pickup_address: "", pickup_notes: "" });
             }}
             className="w-full"
           >
@@ -785,6 +799,11 @@ function BookingPage() {
                   </p>
                 )}
               </div>
+
+              <PickupDeliveryField
+                value={form}
+                onChange={(v) => setForm({ ...form, ...v })}
+              />
 
               <div className="space-y-2">
                 <Label htmlFor="notes">Observações</Label>

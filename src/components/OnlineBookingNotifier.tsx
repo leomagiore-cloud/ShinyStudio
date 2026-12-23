@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import { BellRing, MessageCircle } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { BOOKING_MARKER } from "@/lib/booking.functions";
+import { parsePickup } from "@/lib/pickup";
 import { whatsappLink } from "@/lib/format";
 import { playNotificationSound } from "@/lib/notification-sound";
 import { format, parseISO } from "date-fns";
@@ -14,6 +15,7 @@ type Row = {
   id: string;
   starts_at: string;
   title: string | null;
+  notes: string | null;
   clients: { name: string | null; whatsapp: string | null; phone: string | null } | null;
   vehicles: { plate: string | null; model: string | null } | null;
 };
@@ -73,6 +75,12 @@ export function OnlineBookingNotifier() {
           `✨ Serviço: ${row.title ?? "serviço"}`,
         ];
         if (row.vehicles?.plate) lines.push(`🔖 Placa do veículo: ${row.vehicles.plate}`);
+        const pickup = parsePickup(row);
+        if (pickup.delivery) {
+          lines.push(
+            `🚗 Leva e traz: buscaremos o carro em ${pickup.address ?? "endereço informado"}${pickup.notes ? ` (${pickup.notes})` : ""} e entregaremos de volta.`,
+          );
+        }
         lines.push(
           "",
           "Seu agendamento foi confirmado com sucesso! Estamos ansiosos para atendê-lo. Até breve!",
@@ -93,6 +101,12 @@ export function OnlineBookingNotifier() {
               <p className="text-xs text-muted-foreground truncate">
                 {name} — {row.title ?? "Serviço"} • {when}
               </p>
+              {pickup.delivery && (
+                <p className="text-xs font-semibold text-warning mt-1">
+                  🚗 Leva e traz{pickup.address ? `: ${pickup.address}` : ""}
+                  {pickup.notes ? ` (${pickup.notes})` : ""}
+                </p>
+              )}
               {link && (
                 <a
                   href={link}
@@ -112,7 +126,7 @@ export function OnlineBookingNotifier() {
         if (typeof window !== "undefined" && "Notification" in window && Notification.permission === "granted") {
           try {
             new Notification("Novo agendamento online 🔔", {
-              body: `${name} — ${row.title ?? "Serviço"} • ${when}`,
+              body: `${name} — ${row.title ?? "Serviço"} • ${when}${pickup.delivery ? ` • 🚗 Leva e traz: ${pickup.address ?? ""}` : ""}`,
               tag: `booking-${row.id}`,
             });
           } catch {

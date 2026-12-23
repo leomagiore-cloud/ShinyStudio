@@ -27,6 +27,7 @@ import { StatusPill } from "./dashboard";
 import { ServiceMultiSelect } from "@/components/ServiceMultiSelect";
 import { confirmOnlineBooking, cancelOnlineBooking } from "@/lib/confirm-booking";
 import { BOOKING_MARKER } from "@/lib/booking.functions";
+import { PickupDeliveryBadge } from "@/components/PickupDeliveryBadge";
 import { CheckCircle2, XCircle, Loader2 } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/agenda")({
@@ -565,6 +566,7 @@ function AgendaPage() {
                     </SelectContent>
                   </Select>
                 </div>
+                {editing && <PickupDeliveryBadge row={editing} />}
                 <div className="space-y-2"><Label htmlFor="a-notes">Observações</Label><Textarea id="a-notes" name="notes" defaultValue={editing?.notes ?? ""} rows={2} /></div>
                 <DialogFooter className="flex-col-reverse sm:flex-row sm:justify-between gap-2">
                   {editing ? (
@@ -653,6 +655,7 @@ function AgendaPage() {
                     <p className="font-semibold mt-0.5 truncate">{a.title}</p>
                     <p className="text-muted-foreground truncate text-[11px]">{a.clients?.name}</p>
                     <div className="mt-1"><StatusPill status={a.status} /></div>
+                    <PickupDeliveryBadge row={a} className="mt-1.5" />
                     {isPendingOnline && (
                       <div className="flex items-center gap-1 mt-1.5">
                         <button

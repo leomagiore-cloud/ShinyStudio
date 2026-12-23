@@ -22,6 +22,9 @@ export type Database = {
           ends_at: string
           id: string
           notes: string | null
+          pickup_address: string | null
+          pickup_delivery: boolean
+          pickup_notes: string | null
           service_id: string | null
           starts_at: string
           status: Database["public"]["Enums"]["appointment_status"]
@@ -37,6 +40,9 @@ export type Database = {
           ends_at: string
           id?: string
           notes?: string | null
+          pickup_address?: string | null
+          pickup_delivery?: boolean
+          pickup_notes?: string | null
           service_id?: string | null
           starts_at: string
           status?: Database["public"]["Enums"]["appointment_status"]
@@ -52,6 +58,9 @@ export type Database = {
           ends_at?: string
           id?: string
           notes?: string | null
+          pickup_address?: string | null
+          pickup_delivery?: boolean
+          pickup_notes?: string | null
           service_id?: string | null
           starts_at?: string
           status?: Database["public"]["Enums"]["appointment_status"]
@@ -223,6 +232,9 @@ export type Database = {
           id: string
           installments: number
           notes: string | null
+          pickup_address: string | null
+          pickup_delivery: boolean
+          pickup_notes: string | null
           order_number: number
           paid_at: string | null
           payment_method: Database["public"]["Enums"]["payment_method"]
@@ -247,6 +259,9 @@ export type Database = {
           id?: string
           installments?: number
           notes?: string | null
+          pickup_address?: string | null
+          pickup_delivery?: boolean
+          pickup_notes?: string | null
           order_number?: number
           paid_at?: string | null
           payment_method?: Database["public"]["Enums"]["payment_method"]
@@ -271,6 +286,9 @@ export type Database = {
           id?: string
           installments?: number
           notes?: string | null
+          pickup_address?: string | null
+          pickup_delivery?: boolean
+          pickup_notes?: string | null
           order_number?: number
           paid_at?: string | null
           payment_method?: Database["public"]["Enums"]["payment_method"]
